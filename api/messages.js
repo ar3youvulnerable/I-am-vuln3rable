@@ -15,6 +15,8 @@ async function r(cmds){
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const clip = (s, n) => String(s == null ? "" : s).trim().slice(0, n);
 const HOSTS = ["open.spotify.com", "youtu.be", "youtube.com", "music.youtube.com"];
+const THEMES = ["black", "white", "pink", "lavender", "sky", "mint", "peach", "christmas"];
+const okTheme = t => THEMES.includes(t) ? t : "black";   // unknown or missing = original black
 function okLink(l){            // "" = none, null = invalid
   if(!l) return "";
   try{
@@ -23,7 +25,7 @@ function okLink(l){            // "" = none, null = invalid
     return /^https?:$/.test(u.protocol) && HOSTS.includes(h) ? l : null;
   }catch(e){ return null; }
 }
-const pub = (m, rd, lk) => ({ id: m.id, from: m.anon ? "" : m.from, to: m.to, anon: m.anon, link: m.link, msg: m.msg, ts: m.ts, reads: +rd || 0, likes: +lk || 0 });
+const pub = (m, rd, lk) => ({ id: m.id, from: m.anon ? "" : m.from, to: m.to, anon: m.anon, link: m.link, msg: m.msg, theme: okTheme(m.theme), ts: m.ts, reads: +rd || 0, likes: +lk || 0 });
 
 async function load(){
   const [ids] = await r([["LRANGE", "ids", 0, 499]]);
@@ -54,7 +56,7 @@ module.exports = async (req, res) => {
       if(!ok) return res.status(429).json({ error: "slow" });
       const owner = clip(b.owner, 64), msg = clip(b.msg, 400), link = okLink(clip(b.link, 300)), from = clip(b.from, 30);
       if(!/^[a-f0-9]{16,64}$/.test(owner) || !msg || link === null) return res.status(400).json({ error: "bad" });
-      const m = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), from, to: clip(b.to, 30), anon: !!b.anon || !from, link, msg, ts: Date.now(), owner };
+      const m = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), from, to: clip(b.to, 30), anon: !!b.anon || !from, link, msg, theme: okTheme(b.theme), ts: Date.now(), owner };
       await r([["HSET", "msgs", m.id, JSON.stringify(m)], ["LPUSH", "ids", m.id], ["LTRIM", "ids", 0, 499]]);
       return res.status(201).json(pub(m, 0, 0));
     }
