@@ -122,6 +122,25 @@
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
   .toast.show{opacity:1}
   @media (prefers-reduced-motion:reduce){.toast{transition:none}.card.flash{animation:none}}
+
+  /* per-message card themes (default = original black) */
+  .card[data-ct="white"]{--ink:#1d1d1f;--muted:#6b6b70;--line:#dcdce0;background:#ffffff;border-color:#e6e6e8;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="pink"]{--ink:#4a2330;--muted:#a2677a;--line:#f3b9cc;background:#ffe1ec;border-color:#f6cfdc;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="lavender"]{--ink:#2f2547;--muted:#7b6f99;--line:#cfc0f3;background:#e9deff;border-color:#ddd2f5;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="sky"]{--ink:#17324d;--muted:#5f7d99;--line:#bcd8f1;background:#d9ecfd;border-color:#cfe3f5;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="mint"]{--ink:#17382b;--muted:#5d8573;--line:#bde3cf;background:#d7f3e4;border-color:#cfeadb;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="peach"]{--ink:#4a2a1a;--muted:#9a6f58;--line:#f2cdb3;background:#ffe4d2;border-color:#f6dcc8;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+  .card[data-ct="christmas"]{--ink:#fff7ea;--muted:#cfe3d5;--line:#3f8a6a;background:#14503a;border-color:#d4283a;box-shadow:0 6px 22px rgba(0,0,0,.35)}
+  .card[data-ct="christmas"]{border-width:2px}
+  .card[data-ct="christmas"]::before{content:"\1F384  \2744  \1F381  \2744  \1F384";display:block;margin:-6px 0 12px;letter-spacing:.2em;font-size:16px}
+  .card[data-ct="christmas"] .foot .like.on{color:#ff6b7d}
+  .card[data-ct="christmas"] .foot .like.on svg{fill:#ff6b7d}
+
+  /* theme picker on the submit form */
+  .themes{display:flex;flex-wrap:wrap;gap:8px}
+  .themes button{border:2px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;background:var(--sb);color:var(--si);cursor:pointer}
+  .themes button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+  .themes button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 </style>
 <script>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
@@ -168,6 +187,10 @@
     <label for="msg">Your message</label>
     <textarea id="msg" maxlength="400" placeholder="Write what you can't say out loud..."></textarea>
     <div class="hint"><span id="count">0</span>/2400</div>
+
+    <label>Message theme</label>
+    <div class="themes" id="themes" role="group" aria-label="Message theme"></div>
+    <div class="hint">Pick how your message card will look when people read it.</div>
 
     <div class="err" id="err" role="alert"></div>
     <button class="send" id="sendBtn">Send it</button>
@@ -250,7 +273,11 @@ async function loadAll(q){ await ready; if(SERVER){ try{ return remember(await a
 async function loadMine(){ await ready; if(SERVER){ try{ return remember(await api("GET","?owner="+OWNER)); }catch(e){} } return read(KEY_MINE); }
 async function saveOne(m){
   await ready;
-  if(SERVER) return remember([await api("POST","",{from:m.from,to:m.to,anon:m.anon,link:m.link,msg:m.msg,owner:OWNER})])[0];
+  if(SERVER){
+    const r = await api("POST","",{from:m.from,to:m.to,anon:m.anon,link:m.link,msg:m.msg,theme:m.theme,owner:OWNER});
+    r.theme = r.theme || m.theme;
+    return remember([r])[0];
+  }
   const all = read(KEY_ALL); all.unshift(m); write(KEY_ALL, all.slice(0,200));
   const mine = read(KEY_MINE); mine.unshift(m); write(KEY_MINE, mine);
   return m;
@@ -370,7 +397,7 @@ function messageCard(m, ctx){
   const hasSong = !!parseSong(m.link || "");
   const optBtn = ctx==="history" ? `<button type="button" class="optbtn" data-act="options" aria-label="Message options">&#8943;</button>` : "";
   const badges = ctx==="history" ? `<div class="badges">${m.private?"Private · only you can see this":"Public"}${m.archived?" · Archived":""}</div>` : "";
-  return `<article class="card" id="m-${esc(m.id)}" data-id="${esc(m.id)}" data-ctx="${ctx}">${optBtn}${badges}
+  return `<article class="card" data-ct="${esc(m.theme||"black")}" id="m-${esc(m.id)}" data-id="${esc(m.id)}" data-ctx="${ctx}">${optBtn}${badges}
     <div class="meta"><strong>${esc(from)}</strong> sent ${hasSong?"a song":"a message"} to <strong>${esc(to)}</strong></div>
     ${hasSong ? playerHTML(m.link, false) : ""}
     <p class="also">${hasSong ? "Also, here's a message from the sender:" : "Here's a message from the sender:"}</p>
@@ -625,7 +652,7 @@ $("sendBtn").addEventListener("click", async ()=>{
     id: Date.now()+"-"+Math.random().toString(36).slice(2,7),
     from: $("from").value.trim(), to: $("to").value.trim(),
     anon: $("anon").checked || !$("from").value.trim(),
-    link, msg, ts: Date.now(), reads: 0, likes: 0
+    link, msg, theme: pickedTheme, ts: Date.now(), reads: 0, likes: 0
   };
   let saved;
   try{ saved = await saveOne(m); }
@@ -634,10 +661,24 @@ $("sendBtn").addEventListener("click", async ()=>{
   ["from","to","link","msg"].forEach(i=>$(i).value="");
   lastPreview = ""; $("preview").innerHTML = "";
   $("anon").checked=false; $("from").disabled=false; $("count").textContent="0";
+  pickTheme("black");
   btn.disabled = false;
   toast("Song sent!");
   show("browse");
 });
+
+/* ---------- message theme picker ---------- */
+const MSG_THEMES = [["black", "Original black", "#0b0b0c", "#f2f2f2"], ["white", "White", "#ffffff", "#1d1d1f"], ["pink", "Baby pink", "#ffe1ec", "#4a2330"], ["lavender", "Lavender", "#e9deff", "#2f2547"], ["sky", "Sky blue", "#d9ecfd", "#17324d"], ["mint", "Mint", "#d7f3e4", "#17382b"], ["peach", "Peach", "#ffe4d2", "#4a2a1a"], ["christmas", "Christmas 🎄", "#14503a", "#fff7ea"]];
+let pickedTheme = "black";
+function pickTheme(id){
+  pickedTheme = id;
+  document.querySelectorAll("#themes button").forEach(b=>{
+    const on = b.dataset.id===id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  });
+}
+$("themes").innerHTML = MSG_THEMES.map(t=>`<button type="button" data-id="${t[0]}" style="--sb:${t[2]};--si:${t[3]}">${t[1]}</button>`).join("");
+$("themes").addEventListener("click", e=>{ const b=e.target.closest("button[data-id]"); if(b) pickTheme(b.dataset.id); });
+pickTheme("black");
 
 openFromHash();
 </script>
