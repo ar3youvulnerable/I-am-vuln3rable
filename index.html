@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Needed so YouTube accepts the embed (fixes "Error 153") -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>I am Vulnerable</title>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Patrick+Hand&family=Outfit:wght@300;400;500&family=Courier+Prime&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e6e6e8; --accent:#1d1d1f;
+    --kid:"Gaegu","Patrick Hand","Comic Sans MS","Bradley Hand",cursive;
+    --ui:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --type:"Courier Prime","Courier New",ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#111; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2a2a2e; --accent:#f2f2f2; }
+  }
+  *{box-sizing:border-box}
+  button,a,input,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  button{cursor:pointer}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--ui);min-height:100vh}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px}
+  .logo{font-family:var(--kid);font-size:30px;font-weight:700;letter-spacing:1px;transform:rotate(-2deg)}
+  nav{display:flex;gap:22px}
+  nav button{background:none;border:0;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;padding:4px 0;border-bottom:2px solid transparent}
+  nav button.on{border-color:var(--ink)}
+  main{max-width:640px;margin:0 auto;padding:44px 20px 80px}
+  .view{display:none}.view.on{display:block}
+  h2{font-weight:400;font-size:20px;text-align:center;margin:0 0 6px}
+  .sub{text-align:center;color:var(--muted);font-size:15px;margin:0 0 28px}
+  label{display:block;font-size:14px;color:var(--muted);margin:18px 0 6px}
+  input,textarea{width:100%;padding:12px 14px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  textarea{font-family:var(--kid);font-size:24px;line-height:1.3;min-height:150px;resize:vertical}
+  input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  .check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--muted)}
+  .check input{width:auto}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .send{margin-top:26px;width:100%;padding:14px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font:inherit;font-size:16px;cursor:pointer}
+  .send:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
+  .err{color:#c0392b;font-size:14px;margin-top:12px;min-height:18px;text-align:center}
+  .warn{background:#fff4d6;color:#5b4300;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:22px;display:none}
+
+  /* players */
+  .player{max-width:480px;margin:0 auto 26px}
+  .player iframe{display:block;width:100%;border:0;border-radius:12px;background:#222}
+  .player.spotify iframe{height:152px}
+  .player.youtube iframe{aspect-ratio:16/9;height:auto}
+  .player .alt{display:block;text-align:center;font-size:13px;color:var(--muted);margin-top:8px}
+  #preview{margin-top:18px}
+  #preview .player{margin-bottom:0}
+
+  /* message cards: black */
+  .card{
+    --ink:#f2f2f2; --muted:#a0a0a8; --line:#33333a;
+    background:#0b0b0c;color:var(--ink);border-radius:20px;border:1px solid #26262b;
+    padding:30px 20px 0;margin:0 0 30px;text-align:center;
+    box-shadow:0 6px 22px rgba(0,0,0,.28);
+    scroll-margin-top:20px;
+  }
+  .card.flash{animation:flash 1.6s ease}
+  @keyframes flash{0%,60%{box-shadow:0 0 0 3px #3b82c4,0 6px 22px rgba(0,0,0,.28)}100%{box-shadow:0 6px 22px rgba(0,0,0,.28)}}
+  .meta{font-size:14px;color:var(--muted);margin-bottom:18px}
+  .meta strong{color:var(--ink);font-weight:500}
+  .also{font-size:14px;color:var(--muted);margin:0 0 14px}
+  .note{font-family:var(--kid);font-size:27px;line-height:1.35;white-space:pre-wrap;word-break:break-word;margin:0 0 26px}
+  .note span{display:inline-block}
+
+  /* card footer, typewriter style */
+  .foot{
+    display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px;
+    border-top:1px dashed var(--line);padding:14px 4px 16px;
+    font-family:var(--type);font-size:14px;letter-spacing:.04em;color:var(--muted);
+  }
+  .foot .item,.foot button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .foot button{background:none;border:0;padding:6px 4px;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;border-radius:8px}
+  .foot button:hover{color:var(--ink)}
+  .foot button:focus-visible{outline:2px solid var(--ink)}
+  .foot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .foot .dot{opacity:.5}
+  .foot .like.on{color:#d6455d}
+  .foot .like.on svg{fill:#d6455d}
+  .foot .likes{min-width:1ch}
+
+  /* history: tabs, badges, options */
+  .tabs{display:flex;justify-content:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer}
+  .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  #histHint{text-align:center;color:var(--muted);font-size:13px;margin:0 0 24px}
+  .card{position:relative}
+  #mine .card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .optbtn{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+  .optbtn:hover{color:var(--ink)}
+  .optbtn:focus-visible{outline:2px solid var(--ink)}
+  .badges{font-family:var(--type);font-size:12px;letter-spacing:.04em;color:var(--muted);margin:0 0 12px}
+
+  /* long-press sheet */
+  .sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+  .sheet[hidden]{display:none}
+  .sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+  .sheet .panel{position:relative;width:100%;max-width:480px;background:#1b1b1e;color:#f2f2f2;border-radius:20px 20px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+  .sheet .grab{width:40px;height:4px;border-radius:2px;background:#444;margin:4px auto 8px}
+  .sheet button{font:inherit;font-size:16px;padding:14px;border:0;border-radius:12px;background:#2a2a2e;color:#f2f2f2;cursor:pointer;text-align:left}
+  .sheet button small{display:block;font-size:12.5px;color:#a0a0a8;margin-top:2px}
+  .sheet .cancel{background:none;text-align:center;color:#a0a0a8}
+  .sheet button:focus-visible{outline:2px solid #fff}
+
+  /* search by recipient */
+  .searchbar{position:relative;max-width:420px;margin:0 auto 10px}
+  .searchbar svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+  .searchbar input{padding-left:42px;padding-right:40px;border-radius:999px}
+  .searchbar .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;display:none}
+  .searchbar .clear.show{display:block}
+  .searchbar .clear:focus-visible{outline:2px solid var(--ink)}
+  .results{text-align:center;color:var(--muted);font-size:13px;margin:0 0 24px;min-height:18px}
+  .empty{text-align:center;color:var(--muted);padding:50px 0}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+  .toast.show{opacity:1}
+  @media (prefers-reduced-motion:reduce){.toast{transition:none}.card.flash{animation:none}}
+</style>
+<script>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">I'm Vulnerable</div>
+  <nav>
+    <button data-v="submit" class="on">Submit</button>
+    <button data-v="browse">Browse</button>
+    <button data-v="history">History</button>
+    <button data-v="support">Support</button>
+  </nav>
+</header>
+
+<main>
+  <div class="warn" id="warn">
+    YouTube players only work when this page is opened from a web address (https:// or http://localhost).
+    Opened as a local file, YouTube shows "Error 153". Spotify still works.
+  </div>
+
+  <!-- SUBMIT -->
+  <section id="submit" class="view on">
+    <h2>Send them a message.</h2>
+    <p class="sub">Write a few words, and add a song if you want. Everyone can read it on Browse.</p>
+
+    <div class="row">
+      <div>
+        <label for="from">From</label>
+        <input id="from" maxlength="30" placeholder="Your name (optional)">
+      </div>
+      <div>
+        <label for="to">To</label>
+        <input id="to" maxlength="30" placeholder="Who is it for?">
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="anon"> Send anonymously</label>
+
+    <label for="link">Song link (optional)</label>
+    <input id="link" type="url" placeholder="Paste a Spotify or YouTube link" autocomplete="off">
+    <div class="hint">Skip it to send just a message. If you paste a link, the song loads right here so you can hear it first.</div>
+    <div id="preview"></div>
+
+    <label for="msg">Your message</label>
+    <textarea id="msg" maxlength="400" placeholder="Write what you can't say out loud..."></textarea>
+    <div class="hint"><span id="count">0</span>/400</div>
+
+    <div class="err" id="err" role="alert"></div>
+    <button class="send" id="sendBtn">Send it</button>
+  </section>
+
+  <!-- BROWSE -->
+  <section id="browse" class="view">
+    <h2>Hello,</h2>
+    <p class="sub">There are people sending songs. Maybe one is for you :)</p>
+    <div class="searchbar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Type a name to find your songs" autocomplete="off" aria-label="Search by recipient name">
+      <button type="button" class="clear" id="clearSearch" aria-label="Clear search">&times;</button>
+    </div>
+    <div class="results" id="results" aria-live="polite"></div>
+    <div id="feed"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history" class="view">
+    <h2>Your history</h2>
+    <p class="sub">Messages you sent from this device.</p>
+    <div class="tabs" id="tabs">
+      <button type="button" data-t="sent">Sent</button>
+      <button type="button" data-t="archived">Archived</button>
+    </div>
+    <div id="histHint"></div>
+    <div id="mine"></div>
+  </section>
+
+  <!-- SUPPORT -->
+  <section id="support" class="view">
+    <h2>Support</h2>
+    <p class="sub">Messages are public. Don't share private info like phone numbers or addresses.<br>Be kind. Rude or harmful messages may be removed. 
+Big thanks to my beautiful Kai and to my friends. Bao, Syd, Charm, and Ceinna.</p>
+  </section>
+</main>
+<div class="sheet" id="sheet" hidden>
+  <div class="backdrop" id="shBack"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Message options">
+    <div class="grab"></div>
+    <button type="button" id="shArchive"></button>
+    <button type="button" id="shPrivacy"></button>
+    <button type="button" id="shCancel" class="cancel">Cancel</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   STORAGE
+   Messages are saved in this browser (localStorage) so the page
+   works on its own. For a REAL public feed that every visitor
+   sees, replace loadAll(), saveOne() and patchOne() with calls
+   to your backend (Firebase, Supabase, your own API, etc.).
+   Reads and likes are counted per message the same way.
+   ============================================================ */
+const KEY_ALL = "vulnerable_public";
+const KEY_MINE = "vulnerable_mine";
+const KEY_SEEN = "vulnerable_seen";     // messages this device already counted as a read
+const KEY_LIKED = "vulnerable_liked";   // messages this device liked
+
+function read(k){ try{ return JSON.parse(localStorage.getItem(k)) || []; }catch(e){ return []; } }
+function write(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+async function loadAll(){ return read(KEY_ALL); }          // <- swap for fetch('/api/messages')
+async function saveOne(m){                                  // <- swap for fetch('/api/messages',{method:'POST',...})
+  const all = read(KEY_ALL); all.unshift(m); write(KEY_ALL, all.slice(0,200));
+  const mine = read(KEY_MINE); mine.unshift(m); write(KEY_MINE, mine);
+}
+/* change one message (reads / likes) everywhere it is stored */
+function patchOne(id, fn){                                  // <- swap for fetch('/api/messages/'+id,{method:'PATCH',...})
+  [KEY_ALL, KEY_MINE].forEach(k=>{
+    const list = read(k); const m = list.find(x=>x.id===id);
+    if(m){ fn(m); write(k, list); }
+  });
+}
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("show"),2200); }
+
+/* YouTube refuses embeds from local files (no web address = Error 153) */
+const isWeb = /^https?:$/.test(location.protocol);
+if(!isWeb) $("warn").style.display = "block";
+
+/* ---------- link -> embed ---------- */
+function parseSong(raw){
+  let u;
+  try{ u = new URL(raw.trim()); }catch(e){ return null; }
+  if(!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.replace(/^www\./,"").replace(/^m\./,"");
+
+  if(host === "open.spotify.com"){
+    const m = u.pathname.match(/\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
+    if(m) return { type:"spotify", src:`https://open.spotify.com/embed/${m[1]}/${m[2]}`, watch:`https://open.spotify.com/${m[1]}/${m[2]}` };
+    return null;
+  }
+
+  let id = null;
+  if(host === "youtu.be"){
+    id = u.pathname.slice(1).split("/")[0];
+  } else if(host === "youtube.com" || host === "music.youtube.com"){
+    if(u.pathname === "/watch") id = u.searchParams.get("v");
+    else {
+      const m = u.pathname.match(/^\/(embed|shorts|live|v)\/([A-Za-z0-9_-]{6,})/);
+      if(m) id = m[2];
+    }
+  }
+  if(id && /^[A-Za-z0-9_-]{6,20}$/.test(id)){
+    return { type:"youtube", id, src:`https://www.youtube.com/embed/${id}`, watch:`https://www.youtube.com/watch?v=${id}` };
+  }
+  return null;
+}
+
+function playerHTML(link, autoplay){
+  const s = parseSong(link);
+  if(!s) return "";
+  let src = s.src;
+  if(s.type === "youtube"){
+    const p = new URLSearchParams({ rel:"0", playsinline:"1" });
+    if(autoplay) p.set("autoplay","1");
+    if(isWeb) p.set("origin", location.origin);
+    src += "?" + p.toString();
+  }
+  const allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+  const alt = s.type === "youtube"
+    ? `<a class="alt" href="${esc(s.watch)}" target="_blank" rel="noopener noreferrer">Not playing? Watch on YouTube</a>` : "";
+  return `<div class="player ${s.type}">
+    <iframe src="${esc(src)}" title="Song player" loading="lazy" allow="${allow}"
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>${alt}
+  </div>`;
+}
+
+/* wobbly handwriting: each word gets a small random tilt and size */
+function kidText(text){
+  return esc(text).split(/(\s+)/).map(w=>{
+    if(!w.trim()) return w;
+    const r = (Math.random()*4-2).toFixed(1);
+    const y = (Math.random()*6-3).toFixed(1);
+    const s = (0.92+Math.random()*0.2).toFixed(2);
+    return `<span style="transform:translateY(${y}px) rotate(${r}deg);font-size:${s}em">${w}</span>`;
+  }).join("");
+}
+
+/* ---------- dates ---------- */
+function timeAgo(ts){       // e.g. "3 h. ago", "1 mo. ago"
+  const s = Math.max(0,Math.floor((Date.now()-ts)/1000));
+  if(s<60) return "just now";
+  if(s<3600) return Math.floor(s/60)+" min. ago";
+  if(s<86400) return Math.floor(s/3600)+" h. ago";
+  if(s<2592000) return Math.floor(s/86400)+" d. ago";
+  if(s<31536000) return Math.floor(s/2592000)+" mo. ago";
+  return Math.floor(s/31536000)+" yr. ago";
+}
+
+/* ---------- icons ---------- */
+const I = {
+  mail:`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>`,
+  eye:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  share:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></svg>`,
+  heart:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15 3.5 8.9A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8.5 1.6c0 6.1-8.5 11.6-8.5 11.6Z"/></svg>`
+};
+
+/* ---------- message card ---------- */
+function messageCard(m, ctx){
+  ctx = ctx || "browse";
+  const from = m.anon ? "Anonymous" : (m.from || "Anonymous");
+  const to = m.to || "someone";
+  const reads = m.reads || 0, likes = m.likes || 0;
+  const liked = read(KEY_LIKED).includes(m.id);
+  const hasSong = !!parseSong(m.link || "");
+  const optBtn = ctx==="history" ? `<button type="button" class="optbtn" data-act="options" aria-label="Message options">&#8943;</button>` : "";
+  const badges = ctx==="history" ? `<div class="badges">${m.private?"Private · only you can see this":"Public"}${m.archived?" · Archived":""}</div>` : "";
+  return `<article class="card" id="m-${esc(m.id)}" data-id="${esc(m.id)}" data-ctx="${ctx}">${optBtn}${badges}
+    <div class="meta"><strong>${esc(from)}</strong> sent ${hasSong?"a song":"a message"} to <strong>${esc(to)}</strong></div>
+    ${hasSong ? playerHTML(m.link, false) : ""}
+    <p class="also">${hasSong ? "Also, here's a message from the sender:" : "Here's a message from the sender:"}</p>
+    <p class="note">${kidText(m.msg)}</p>
+    <div class="foot">
+      <span class="item">${I.mail}<span>${esc(timeAgo(m.ts))}</span></span>
+      <span class="dot">·</span>
+      <span class="item reads">${I.eye}<span class="rn">${reads}</span>&nbsp;${reads===1?"read":"reads"}</span>
+      <span class="dot">·</span>
+      <button type="button" data-act="share" aria-label="Share this message">${I.share}Share</button>
+      <span class="dot">·</span>
+      <button type="button" class="like${liked?" on":""}" data-act="like" aria-pressed="${liked}" aria-label="Like">${I.heart}<span class="likes">${likes||""}</span></button>
+    </div>
+  </article>`;
+}
+
+/* ---------- views ---------- */
+let observer = null;
+/* lowercase and strip accents so "jose" finds "José" */
+const norm = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+
+async function renderFeed(){
+  const all = (await loadAll()).filter(m=>!m.private && !m.archived);
+  const q = norm($("search").value);
+  const list = q ? all.filter(m => norm(m.to).includes(q)) : all;
+  $("clearSearch").classList.toggle("show", !!$("search").value);
+  if(!all.length){
+    $("feed").innerHTML = `<div class="empty">No songs yet. Be the first to send one.</div>`;
+    $("results").textContent = "";
+  } else if(!list.length){
+    $("feed").innerHTML = `<div class="empty">No songs found for "${esc($("search").value.trim())}".<br>Check the spelling of the name.</div>`;
+    $("results").textContent = "";
+  } else {
+    $("feed").innerHTML = list.map(m=>messageCard(m,"browse")).join("");
+    $("results").textContent = q ? `${list.length} ${list.length===1?"song":"songs"} for "${$("search").value.trim()}"` : "";
+  }
+  watchReads();
+}
+
+/* search as you type (short pause so the players don't reload on every key) */
+let searchTimer;
+$("search").addEventListener("input", ()=>{ clearTimeout(searchTimer); searchTimer = setTimeout(renderFeed, 250); $("clearSearch").classList.toggle("show", !!$("search").value); });
+$("clearSearch").addEventListener("click", ()=>{ $("search").value=""; renderFeed(); $("search").focus(); });
+let histTab = "sent";
+function renderMine(){
+  const mine = read(KEY_MINE);
+  const sets = {
+    sent: mine.filter(m=>!m.archived),
+    archived: mine.filter(m=>m.archived)
+  };
+  const names = {sent:"Sent", archived:"Archived"};
+  document.querySelectorAll("#tabs button").forEach(b=>{
+    const t = b.dataset.t, on = t===histTab;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    b.textContent = names[t]+" ("+sets[t].length+")";
+  });
+  const hints = {
+    sent:"Press and hold a message (or tap ⋯) for options: archive it or make it private.",
+    archived:"Archived messages are hidden from Browse. Press and hold one to unarchive it."
+  };
+  const empties = {sent:"You haven't sent anything yet.", archived:"Nothing archived."};
+  $("histHint").textContent = sets[histTab].length ? hints[histTab] : "";
+  $("mine").innerHTML = sets[histTab].length
+    ? sets[histTab].map(m=>messageCard(m, "history")).join("")
+    : `<div class="empty">${empties[histTab]}</div>`;
+}
+$("tabs").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-t]"); if(!b) return;
+  histTab = b.dataset.t; renderMine();
+});
+function show(v){
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on", s.id===v));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  if(v!=="submit") $("preview").innerHTML = "";          // stop the preview audio when leaving
+  if(v!=="browse") $("feed").innerHTML = "";
+  if(v!=="history") $("mine").innerHTML = "";
+  closeSheet();             // stop players that are on Browse
+  if(v==="browse") renderFeed();
+  if(v==="history") renderMine();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
+
+/* ---------- reads: count a message once per device when it is mostly on screen ---------- */
+function watchReads(){
+  if(observer) observer.disconnect();
+  if(!("IntersectionObserver" in window)) return;
+  observer = new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(!en.isIntersecting) return;
+      const card = en.target, id = card.dataset.id;
+      observer.unobserve(card);
+      const seen = read(KEY_SEEN);
+      if(seen.includes(id)) return;
+      seen.push(id); write(KEY_SEEN, seen);
+      let n = 0;
+      patchOne(id, m=>{ m.reads=(m.reads||0)+1; n=m.reads; });
+      const rn = card.querySelector(".rn");
+      if(rn && n){ rn.textContent = n; rn.parentElement.lastChild.textContent = "\u00a0"+(n===1?"read":"reads"); }
+    });
+  },{threshold:0.6});
+  document.querySelectorAll("#feed .card").forEach(c=>observer.observe(c));
+}
+
+/* ---------- footer buttons: share / like ---------- */
+function findMsg(id){ return read(KEY_ALL).find(m=>m.id===id) || read(KEY_MINE).find(m=>m.id===id); }
+
+document.addEventListener("click", async e=>{
+  const btn = e.target.closest(".foot button[data-act], .optbtn[data-act]");
+  if(!btn) return;
+  const card = btn.closest(".card"), id = card.dataset.id, m = findMsg(id);
+  if(!m) return;
+  const act = btn.dataset.act;
+
+  if(act === "options"){ openSheet(id); return; }
+
+  if(act === "share"){
+    if(m.private){ toast("Make it public to share it."); return; }
+    const url = location.href.split("#")[0] + "#m-" + id;
+    const from = m.anon ? "Someone" : (m.from || "Someone");
+    try{
+      if(navigator.share){ await navigator.share({ title:"A message for you", text:`${from} sent a message`, url }); return; }
+    }catch(err){ if(err && err.name==="AbortError") return; }
+    try{ await navigator.clipboard.writeText(url); toast("Link copied"); }
+    catch(err){ window.prompt("Copy this link:", url); }
+  }
+
+  if(act === "like"){
+    const liked = read(KEY_LIKED);
+    const has = liked.includes(id);
+    write(KEY_LIKED, has ? liked.filter(x=>x!==id) : liked.concat(id));
+    let n = 0;
+    patchOne(id, x=>{ x.likes=Math.max(0,(x.likes||0)+(has?-1:1)); n=x.likes; });
+    btn.classList.toggle("on", !has);
+    btn.setAttribute("aria-pressed", String(!has));
+    btn.querySelector(".likes").textContent = n || "";
+  }
+});
+
+/* ---------- long-press options sheet (History) ---------- */
+let sheetId = null, lastFocus = null, sheetOpenedAt = 0;
+function openSheet(id){
+  const m = findMsg(id); if(!m || !$("sheet").hidden) return;
+  sheetId = id; lastFocus = document.activeElement; sheetOpenedAt = Date.now();
+  $("shArchive").textContent = m.archived ? "Unarchive" : "Archive";
+  $("shPrivacy").innerHTML = m.private
+    ? "Make public<small>Everyone will see it on Browse.</small>"
+    : "Make private<small>Only you will see it, in History.</small>";
+  $("sheet").hidden = false;
+  if(navigator.vibrate) try{ navigator.vibrate(15); }catch(e){}
+  $("shArchive").focus();
+}
+function closeSheet(){
+  if($("sheet").hidden) return;
+  $("sheet").hidden = true; sheetId = null;
+  if(lastFocus && lastFocus.focus) try{ lastFocus.focus(); }catch(e){}
+}
+function sheetAct(fn, msg){
+  const id = sheetId; if(!id) return;
+  patchOne(id, fn); closeSheet(); toast(msg); renderMine();
+}
+/* Lifting your finger after a long press makes the browser send a tap to whatever is under it,
+   which was closing the menu (or hitting a button). Ignore taps for a moment after it opens. */
+$("sheet").addEventListener("click", e=>{
+  if(Date.now() - sheetOpenedAt < 600){ e.stopPropagation(); e.preventDefault(); }
+}, true);
+$("shArchive").addEventListener("click", ()=>{
+  const m = findMsg(sheetId); if(!m) return;
+  sheetAct(x=>{ x.archived = !x.archived; }, m.archived ? "Moved back to Sent" : "Archived");
+});
+$("shPrivacy").addEventListener("click", ()=>{
+  const m = findMsg(sheetId); if(!m) return;
+  sheetAct(x=>{ x.private = !x.private; }, m.private ? "Now public" : "Now private. Only you can see it.");
+});
+$("shCancel").addEventListener("click", closeSheet);
+$("shBack").addEventListener("click", closeSheet);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeSheet(); });
+
+/* press and hold a message for 0.5 s (or right-click on desktop) */
+let lpTimer = null, lpX = 0, lpY = 0;
+const mineEl = $("mine");
+mineEl.addEventListener("pointerdown", e=>{
+  const card = e.target.closest('.card[data-ctx="history"]');
+  if(!card || e.target.closest("button,a,iframe")) return;
+  lpX = e.clientX; lpY = e.clientY;
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(()=>{ lpTimer = null; openSheet(card.dataset.id); }, 500);
+});
+mineEl.addEventListener("pointermove", e=>{
+  if(lpTimer && Math.hypot(e.clientX-lpX, e.clientY-lpY) > 10){ clearTimeout(lpTimer); lpTimer = null; }
+});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>mineEl.addEventListener(ev, ()=>{ clearTimeout(lpTimer); lpTimer = null; }));
+mineEl.addEventListener("contextmenu", e=>{
+  const card = e.target.closest('.card[data-ctx="history"]');
+  if(!card || e.target.closest("a,iframe")) return;
+  e.preventDefault(); clearTimeout(lpTimer); lpTimer = null;
+  openSheet(card.dataset.id);
+});
+
+/* open a shared link (#m-ID) on the right card */
+async function openFromHash(){
+  const m = location.hash.match(/^#m-(.+)$/);
+  if(!m) return;
+  $("search").value = "";
+  show("browse");
+  await renderFeed();
+  const card = document.getElementById("m-"+m[1]);
+  if(card){ card.scrollIntoView({block:"center"}); card.classList.add("flash"); }
+}
+window.addEventListener("hashchange", openFromHash);
+
+/* ---------- form ---------- */
+$("msg").addEventListener("input",()=>{ $("count").textContent = $("msg").value.length; });
+$("anon").addEventListener("change",()=>{ $("from").disabled=$("anon").checked; if($("anon").checked) $("from").value=""; });
+
+/* Live preview: as soon as a valid link is pasted, the player loads and starts */
+let lastPreview = "";
+function updatePreview(){
+  const v = $("link").value.trim();
+  if(v === lastPreview) return;
+  lastPreview = v;
+  const box = $("preview");
+  if(!v){ box.innerHTML = ""; $("err").textContent = ""; return; }
+  if(parseSong(v)){ $("err").textContent = ""; box.innerHTML = playerHTML(v, true); }
+  else box.innerHTML = "";
+}
+$("link").addEventListener("input", updatePreview);
+$("link").addEventListener("paste", () => setTimeout(updatePreview, 0));
+
+$("sendBtn").addEventListener("click", async ()=>{
+  const err=$("err"); err.textContent="";
+  const link=$("link").value.trim(), msg=$("msg").value.trim();
+  if(link && !parseSong(link)){ err.textContent="That link isn't supported. Use a Spotify or YouTube song link, or clear the box to send just a message."; return; }
+  if(!msg){ err.textContent="Write a short message."; return; }
+
+  const btn = $("sendBtn"); btn.disabled = true;
+  const m = {
+    id: Date.now()+"-"+Math.random().toString(36).slice(2,7),
+    from: $("from").value.trim(), to: $("to").value.trim(),
+    anon: $("anon").checked || !$("from").value.trim(),
+    link, msg, ts: Date.now(), reads: 0, likes: 0
+  };
+  await saveOne(m);
+  const seen = read(KEY_SEEN); seen.push(m.id); write(KEY_SEEN, seen);   // your own view doesn't count as a read
+  ["from","to","link","msg"].forEach(i=>$(i).value="");
+  lastPreview = ""; $("preview").innerHTML = "";
+  $("anon").checked=false; $("from").disabled=false; $("count").textContent="0";
+  btn.disabled = false;
+  toast("Song sent!");
+  show("browse");
+});
+
+openFromHash();
+</script>
+</body>
+</html>
