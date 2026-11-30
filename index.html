@@ -233,13 +233,31 @@ const KEY_LIKED = "vulnerable_liked";   // messages this device liked
 function read(k){ try{ return JSON.parse(localStorage.getItem(k)) || []; }catch(e){ return []; } }
 function write(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
-async function loadAll(){ return read(KEY_ALL); }          // <- swap for fetch('/api/messages')
-async function saveOne(m){                                  // <- swap for fetch('/api/messages',{method:'POST',...})
+const cache = {};          // server mode: messages by id
+let SERVER = null, OWNER = "";
+try{ OWNER = localStorage.getItem("vulnerable_owner") || ""; }catch(e){}
+if(!OWNER){
+  OWNER = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,"0")).join("");
+  try{ localStorage.setItem("vulnerable_owner", OWNER); }catch(e){}
+}
+async function api(method, qs, body){
+  const r = await fetch("/api/messages"+(qs||""), { method, headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined });
+  if(!r.ok){ const e = new Error(r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+function remember(list){ list.forEach(m=>{ cache[m.id]=m; }); return list; }
+async function loadAll(q){ await ready; if(SERVER){ try{ return remember(await api("GET","?q="+encodeURIComponent(q||""))); }catch(e){} } return read(KEY_ALL); }
+async function loadMine(){ await ready; if(SERVER){ try{ return remember(await api("GET","?owner="+OWNER)); }catch(e){} } return read(KEY_MINE); }
+async function saveOne(m){
+  await ready;
+  if(SERVER) return remember([await api("POST","",{from:m.from,to:m.to,anon:m.anon,link:m.link,msg:m.msg,owner:OWNER})])[0];
   const all = read(KEY_ALL); all.unshift(m); write(KEY_ALL, all.slice(0,200));
   const mine = read(KEY_MINE); mine.unshift(m); write(KEY_MINE, mine);
+  return m;
 }
-/* change one message (reads / likes) everywhere it is stored */
-function patchOne(id, fn){                                  // <- swap for fetch('/api/messages/'+id,{method:'PATCH',...})
+/* change one message (reads / likes) in the cache and local storage */
+function patchOne(id, fn){
+  if(cache[id]) fn(cache[id]);
   [KEY_ALL, KEY_MINE].forEach(k=>{
     const list = read(k); const m = list.find(x=>x.id===id);
     if(m){ fn(m); write(k, list); }
@@ -254,6 +272,15 @@ function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show
 /* YouTube refuses embeds from local files (no web address = Error 153) */
 const isWeb = /^https?:$/.test(location.protocol);
 if(!isWeb) $("warn").style.display = "block";
+
+/* shared feed: use the server if /api/messages works, otherwise fall back to this device only */
+const ready = (async()=>{
+  try{ await api("GET","?id=x"); SERVER = true; }
+  catch(e){
+    SERVER = false;
+    if(isWeb){ $("warn").textContent = "The shared feed isn't connected yet, so messages only save on this device."; $("warn").style.display = "block"; }
+  }
+})();
 
 /* ---------- link -> embed ---------- */
 function parseSong(raw){
@@ -366,7 +393,7 @@ let observer = null;
 const norm = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 
 async function renderFeed(){
-  const all = (await loadAll()).filter(m=>!m.private && !m.archived);
+  const all = (await loadAll($("search").value)).filter(m=>!m.private && !m.archived);
   const q = norm($("search").value);
   const list = q ? all.filter(m => norm(m.to).includes(q)) : all;
   $("clearSearch").classList.toggle("show", !!$("search").value);
@@ -388,8 +415,9 @@ let searchTimer;
 $("search").addEventListener("input", ()=>{ clearTimeout(searchTimer); searchTimer = setTimeout(renderFeed, 250); $("clearSearch").classList.toggle("show", !!$("search").value); });
 $("clearSearch").addEventListener("click", ()=>{ $("search").value=""; renderFeed(); $("search").focus(); });
 let histTab = "sent";
-function renderMine(){
-  const mine = read(KEY_MINE);
+async function renderMine(){
+  const mine = await loadMine();
+  if(!$("history").classList.contains("on")) return;
   const sets = {
     sent: mine.filter(m=>!m.archived),
     archived: mine.filter(m=>m.archived)
@@ -441,6 +469,7 @@ function watchReads(){
       seen.push(id); write(KEY_SEEN, seen);
       let n = 0;
       patchOne(id, m=>{ m.reads=(m.reads||0)+1; n=m.reads; });
+      if(SERVER) api("PATCH","",{id,action:"read"}).catch(()=>{});
       const rn = card.querySelector(".rn");
       if(rn && n){ rn.textContent = n; rn.parentElement.lastChild.textContent = "\u00a0"+(n===1?"read":"reads"); }
     });
@@ -449,7 +478,7 @@ function watchReads(){
 }
 
 /* ---------- footer buttons: share / like ---------- */
-function findMsg(id){ return read(KEY_ALL).find(m=>m.id===id) || read(KEY_MINE).find(m=>m.id===id); }
+function findMsg(id){ return cache[id] || read(KEY_ALL).find(m=>m.id===id) || read(KEY_MINE).find(m=>m.id===id); }
 
 document.addEventListener("click", async e=>{
   const btn = e.target.closest(".foot button[data-act], .optbtn[data-act]");
@@ -477,6 +506,7 @@ document.addEventListener("click", async e=>{
     write(KEY_LIKED, has ? liked.filter(x=>x!==id) : liked.concat(id));
     let n = 0;
     patchOne(id, x=>{ x.likes=Math.max(0,(x.likes||0)+(has?-1:1)); n=x.likes; });
+    if(SERVER) api("PATCH","",{id,action:has?"unlike":"like"}).catch(()=>{});
     btn.classList.toggle("on", !has);
     btn.setAttribute("aria-pressed", String(!has));
     btn.querySelector(".likes").textContent = n || "";
@@ -501,9 +531,14 @@ function closeSheet(){
   $("sheet").hidden = true; sheetId = null;
   if(lastFocus && lastFocus.focus) try{ lastFocus.focus(); }catch(e){}
 }
-function sheetAct(fn, msg){
+async function sheetAct(fn, msg, action, value){
   const id = sheetId; if(!id) return;
-  patchOne(id, fn); closeSheet(); toast(msg); renderMine();
+  closeSheet();
+  if(SERVER){
+    try{ await api("PATCH","",{id,action,value,owner:OWNER}); toast(msg); }
+    catch(e){ toast("Couldn't save. Try again."); }
+  } else { patchOne(id, fn); toast(msg); }
+  renderMine();
 }
 /* Lifting your finger after a long press makes the browser send a tap to whatever is under it,
    which was closing the menu (or hitting a button). Ignore taps for a moment after it opens. */
@@ -512,11 +547,11 @@ $("sheet").addEventListener("click", e=>{
 }, true);
 $("shArchive").addEventListener("click", ()=>{
   const m = findMsg(sheetId); if(!m) return;
-  sheetAct(x=>{ x.archived = !x.archived; }, m.archived ? "Moved back to Sent" : "Archived");
+  sheetAct(x=>{ x.archived = !x.archived; }, m.archived ? "Moved back to Sent" : "Archived", "archive", !m.archived);
 });
 $("shPrivacy").addEventListener("click", ()=>{
   const m = findMsg(sheetId); if(!m) return;
-  sheetAct(x=>{ x.private = !x.private; }, m.private ? "Now public" : "Now private. Only you can see it.");
+  sheetAct(x=>{ x.private = !x.private; }, m.private ? "Now public" : "Now private. Only you can see it.", "private", !m.private);
 });
 $("shCancel").addEventListener("click", closeSheet);
 $("shBack").addEventListener("click", closeSheet);
@@ -550,7 +585,13 @@ async function openFromHash(){
   $("search").value = "";
   show("browse");
   await renderFeed();
-  const card = document.getElementById("m-"+m[1]);
+  let card = document.getElementById("m-"+m[1]);
+  if(!card && SERVER){
+    try{
+      const [one] = await api("GET","?id="+encodeURIComponent(m[1]));
+      if(one){ remember([one]); $("feed").insertAdjacentHTML("afterbegin", messageCard(one,"browse")); card = document.getElementById("m-"+m[1]); watchReads(); }
+    }catch(e){}
+  }
   if(card){ card.scrollIntoView({block:"center"}); card.classList.add("flash"); }
 }
 window.addEventListener("hashchange", openFromHash);
@@ -586,8 +627,10 @@ $("sendBtn").addEventListener("click", async ()=>{
     anon: $("anon").checked || !$("from").value.trim(),
     link, msg, ts: Date.now(), reads: 0, likes: 0
   };
-  await saveOne(m);
-  const seen = read(KEY_SEEN); seen.push(m.id); write(KEY_SEEN, seen);   // your own view doesn't count as a read
+  let saved;
+  try{ saved = await saveOne(m); }
+  catch(e){ btn.disabled = false; err.textContent = e.status===429 ? "Slow down a little, then try again." : "Couldn't send. Try again."; return; }
+  const seen = read(KEY_SEEN); seen.push(saved.id); write(KEY_SEEN, seen);   // your own view doesn't count as a read
   ["from","to","link","msg"].forEach(i=>$(i).value="");
   lastPreview = ""; $("preview").innerHTML = "";
   $("anon").checked=false; $("from").disabled=false; $("count").textContent="0";
