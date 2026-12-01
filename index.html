@@ -18,29 +18,32 @@
     :root{ --bg:#111; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2a2a2e; --accent:#f2f2f2; }
   }
   *{box-sizing:border-box}
-  button,a,input,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  button,a,input,textarea,select,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   button{cursor:pointer}
   html,body{margin:0}
   body{background:var(--bg);color:var(--ink);font-family:var(--ui);min-height:100vh}
   header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px}
   .logo{font-family:var(--kid);font-size:30px;font-weight:700;letter-spacing:1px;transform:rotate(-2deg)}
-  nav{display:flex;gap:22px}
+  nav{display:flex;gap:22px;flex-wrap:wrap}
   nav button{background:none;border:0;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;padding:4px 0;border-bottom:2px solid transparent}
   nav button.on{border-color:var(--ink)}
   main{max-width:640px;margin:0 auto;padding:44px 20px 80px}
   .view{display:none}.view.on{display:block}
   h2{font-weight:400;font-size:20px;text-align:center;margin:0 0 6px}
   .sub{text-align:center;color:var(--muted);font-size:15px;margin:0 0 28px}
+  .sub a{color:var(--ink)}
   label{display:block;font-size:14px;color:var(--muted);margin:18px 0 6px}
-  input,textarea{width:100%;padding:12px 14px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  input,textarea,select{width:100%;padding:12px 14px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
   textarea{font-family:var(--kid);font-size:24px;line-height:1.3;min-height:150px;resize:vertical}
-  input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+  textarea.plain{font-family:var(--ui);font-size:15px;line-height:1.5;min-height:130px}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--ink);outline-offset:1px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media(max-width:520px){.row{grid-template-columns:1fr}}
   .check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--muted)}
   .check input{width:auto}
   .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
   .send{margin-top:26px;width:100%;padding:14px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font:inherit;font-size:16px;cursor:pointer}
+  .send:disabled{opacity:.6;cursor:default}
   .send:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
   .err{color:#c0392b;font-size:14px;margin-top:12px;min-height:18px;text-align:center}
   .warn{background:#fff4d6;color:#5b4300;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:22px;display:none}
@@ -119,6 +122,9 @@
   .searchbar .clear:focus-visible{outline:2px solid var(--ink)}
   .results{text-align:center;color:var(--muted);font-size:13px;margin:0 0 24px;min-height:18px}
   .empty{text-align:center;color:var(--muted);padding:50px 0}
+  .adminbar{display:none;text-align:center;font-family:var(--type);font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .adminbar button{background:none;border:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer;padding:2px 4px}
+  .foot button.del:hover,.foot button.del{color:#e5645f}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
   .toast.show{opacity:1}
   @media (prefers-reduced-motion:reduce){.toast{transition:none}.card.flash{animation:none}}
@@ -152,6 +158,7 @@
     <button data-v="submit" class="on">Submit</button>
     <button data-v="browse">Browse</button>
     <button data-v="history">History</button>
+    <button data-v="feedback">Feedback</button>
     <button data-v="support">Support</button>
   </nav>
 </header>
@@ -186,7 +193,7 @@
 
     <label for="msg">Your message</label>
     <textarea id="msg" maxlength="400" placeholder="Write what you can't say out loud..."></textarea>
-    <div class="hint"><span id="count">0</span>/2400</div>
+    <div class="hint"><span id="count">0</span>/400</div>
 
     <label>Message theme</label>
     <div class="themes" id="themes" role="group" aria-label="Message theme"></div>
@@ -205,6 +212,7 @@
       <input id="search" type="search" placeholder="Type a name to find your songs" autocomplete="off" aria-label="Search by recipient name">
       <button type="button" class="clear" id="clearSearch" aria-label="Clear search">&times;</button>
     </div>
+    <div class="adminbar" id="adminBar">Admin mode on · <button type="button" id="adminOut">Log out</button></div>
     <div class="results" id="results" aria-live="polite"></div>
     <div id="feed"></div>
   </section>
@@ -219,6 +227,29 @@
     </div>
     <div id="histHint"></div>
     <div id="mine"></div>
+  </section>
+
+  <!-- FEEDBACK -->
+  <section id="feedback" class="view">
+    <h2>Feedback</h2>
+    <p class="sub">Found a bug or have an idea? Tell me.<br>You can also email me at <a id="fbEmailLink" href="#"></a></p>
+
+    <label for="fbType">What kind of feedback?</label>
+    <select id="fbType">
+      <option>Idea</option>
+      <option>Bug</option>
+      <option>Something else</option>
+    </select>
+
+    <label for="fbMsg">Your feedback</label>
+    <textarea id="fbMsg" class="plain" maxlength="1000" placeholder="What's on your mind?"></textarea>
+    <div class="hint"><span id="fbCount">0</span>/1000</div>
+
+    <label for="fbReply">Your email (optional, only if you want a reply)</label>
+    <input id="fbReply" type="email" maxlength="100" placeholder="you@example.com" autocomplete="email">
+
+    <div class="err" id="fbErr" role="alert"></div>
+    <button class="send" id="fbSend">Send feedback</button>
   </section>
 
   <!-- SUPPORT -->
@@ -252,6 +283,13 @@ const KEY_ALL = "vulnerable_public";
 const KEY_MINE = "vulnerable_mine";
 const KEY_SEEN = "vulnerable_seen";     // messages this device already counted as a read
 const KEY_LIKED = "vulnerable_liked";   // messages this device liked
+
+/* >>> Put your email here. It shows on the Feedback tab and is the fallback if the server is offline. <<< */
+const FEEDBACK_EMAIL = "zhaijinjiann@example.com";
+
+/* admin key (only you): saved on your device after you unlock admin mode, never in this file */
+let ADMIN = "";
+try{ ADMIN = localStorage.getItem("vulnerable_admin") || ""; }catch(e){}
 
 function read(k){ try{ return JSON.parse(localStorage.getItem(k)) || []; }catch(e){ return []; } }
 function write(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -410,6 +448,7 @@ function messageCard(m, ctx){
       <button type="button" data-act="share" aria-label="Share this message">${I.share}Share</button>
       <span class="dot">·</span>
       <button type="button" class="like${liked?" on":""}" data-act="like" aria-pressed="${liked}" aria-label="Like">${I.heart}<span class="likes">${likes||""}</span></button>
+      ${ADMIN && SERVER && ctx==="browse" ? `<span class="dot">·</span><button type="button" class="del" data-act="delete" aria-label="Delete this message">Delete</button>` : ""}
     </div>
   </article>`;
 }
@@ -515,6 +554,19 @@ document.addEventListener("click", async e=>{
   const act = btn.dataset.act;
 
   if(act === "options"){ openSheet(id); return; }
+
+  if(act === "delete"){
+    if(!ADMIN) return;
+    if(!window.confirm("Delete this message for everyone? This can't be undone.")) return;
+    try{
+      await api("DELETE","",{ id, key:ADMIN });
+      delete cache[id]; card.remove(); toast("Message deleted");
+    }catch(err){
+      if(err.status === 403){ adminLogout(); toast("Admin key not accepted. Unlock again."); }
+      else toast("Couldn't delete. Try again.");
+    }
+    return;
+  }
 
   if(act === "share"){
     if(m.private){ toast("Make it public to share it."); return; }
@@ -679,6 +731,66 @@ function pickTheme(id){
 $("themes").innerHTML = MSG_THEMES.map(t=>`<button type="button" data-id="${t[0]}" style="--sb:${t[2]};--si:${t[3]}">${t[1]}</button>`).join("");
 $("themes").addEventListener("click", e=>{ const b=e.target.closest("button[data-id]"); if(b) pickTheme(b.dataset.id); });
 pickTheme("black");
+
+/* ---------- feedback ---------- */
+$("fbEmailLink").textContent = FEEDBACK_EMAIL;
+$("fbEmailLink").href = "mailto:" + FEEDBACK_EMAIL;
+$("fbMsg").addEventListener("input", ()=>{ $("fbCount").textContent = $("fbMsg").value.length; });
+
+function fbMailto(type, msg, reply){
+  const subject = "I'm Vulnerable feedback: " + type;
+  const body = msg + (reply ? "\n\nReply to: " + reply : "");
+  location.href = "mailto:" + FEEDBACK_EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+}
+
+$("fbSend").addEventListener("click", async ()=>{
+  const err = $("fbErr"); err.textContent = "";
+  const type = $("fbType").value, msg = $("fbMsg").value.trim(), reply = $("fbReply").value.trim();
+  if(!msg){ err.textContent = "Write a little feedback first."; return; }
+  if(reply && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reply)){ err.textContent = "That email doesn't look right. Fix it or clear the box."; return; }
+
+  const btn = $("fbSend"); btn.disabled = true;
+  await ready;
+  try{
+    if(!SERVER) throw new Error("offline");
+    await api("POST","",{ kind:"feedback", type, msg, reply, owner:OWNER });
+    toast("Thank you! Feedback sent.");
+  }catch(e){
+    if(e.status === 429){ btn.disabled = false; err.textContent = "Slow down a little, then try again."; return; }
+    fbMailto(type, msg, reply);              // server not connected: open an email to you instead
+    toast("Opening your email app…");
+  }
+  $("fbMsg").value = ""; $("fbReply").value = ""; $("fbCount").textContent = "0";
+  btn.disabled = false;
+});
+
+/* ---------- admin (only you) ----------
+   Open your site with ?admin on the end (example: yoursite.com/?admin), enter your key once,
+   and every message on Browse gets a Delete button on this device. Nobody else sees it. */
+function renderAdminBar(){ $("adminBar").style.display = (ADMIN && SERVER) ? "block" : "none"; }
+function adminLogout(){
+  ADMIN = ""; try{ localStorage.removeItem("vulnerable_admin"); }catch(e){}
+  renderAdminBar();
+  if($("browse").classList.contains("on")) renderFeed();
+}
+async function adminLogin(){
+  const k = (window.prompt("Admin key:") || "").trim();
+  if(!k) return;
+  await ready;
+  try{
+    await api("GET","?admin=1&key="+encodeURIComponent(k));
+    ADMIN = k; try{ localStorage.setItem("vulnerable_admin", k); }catch(e){}
+    toast("Admin mode on");
+    renderAdminBar();
+    show("browse");
+  }catch(e){ toast("Wrong key."); }
+}
+$("adminOut").addEventListener("click", adminLogout);
+ready.then(renderAdminBar);
+if(/[?&]admin(=|&|$)/.test(location.search)){
+  history.replaceState(null, "", location.pathname + location.hash);   // hide ?admin from the address bar
+  adminLogin();
+}
 
 openFromHash();
 </script>
