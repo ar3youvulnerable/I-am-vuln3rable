@@ -94,7 +94,7 @@ module.exports = async (req, res) => {
         return res.status(201).json({ ok: 1 });
       }
 
-      const owner = clip(b.owner, 64), msg = clip(b.msg, 400), link = okLink(clip(b.link, 300)), from = clip(b.from, 30);
+      const owner = clip(b.owner, 64), msg = clip(b.msg, 5000), link = okLink(clip(b.link, 300)), from = clip(b.from, 30);
       if(!/^[a-f0-9]{16,64}$/.test(owner) || !msg || link === null) return res.status(400).json({ error: "bad" });
       const m = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), from, to: clip(b.to, 30), anon: !!b.anon || !from, link, msg, theme: okTheme(b.theme), ts: Date.now(), owner };
       await r([["HSET", "msgs", m.id, JSON.stringify(m)], ["LPUSH", "ids", m.id], ["LTRIM", "ids", 0, 499]]);
